@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BacII English Writing Masterclass</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Chosen Palette: Academic Slate & Navy with Crimson Alerts. Backgrounds use slate-50 and slate-100 for low eye strain. Primary structural elements use blue-900 for a formal, authoritative academic tone. Crimson (red-600/700) is used exclusively for critical exam warnings to draw immediate attention. -->
+    
+    <!-- Application Structure Plan: The SPA uses a sidebar-navigation layout to segment the learning journey: 1. Overview, 2. Paragraphs, 3. Essays, 4. Samples, 5. Practice, 6. Vocabulary, 7. AI Generator, 8. Rules. The new "Vocabulary" section provides a dynamic, searchable data table of BacII-specific academic words to help students upgrade their lexical resource score. -->
+    
+    <!-- Visualization & Content Choices: 
+         1. Grading Rubric -> Chart.js Doughnut Chart -> Goal: Inform on exam priorities.
+         2. Paragraph Structure -> HTML/CSS interactive "Sandwich" -> Goal: Organize/Explain "TSC" method.
+         3. Sample Essays -> Interactive Text Reader -> Goal: Analyze structure.
+         4. Worksheet Practice -> Sentence Scrambler & Form -> Goal: Synthesis.
+         5. Vocabulary Builder -> Interactive JS Data Table -> Goal: Searchable academic word list with Khmer translations and examples.
+         6. AI Generator -> JS Fetch to Gemini API + Dynamic HTML rendering -> Goal: Generate instant, exam-compliant examples.
+         (NO SVG/Mermaid used. Layouts built with Tailwind and Unicode). -->
+         
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 500px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 350px;
+        }
+        @media (min-width: 768px) {
+            .chart-container { height: 350px; }
+        }
+
+        .highlight-topic { background-color: transparent; transition: background-color 0.3s; }
+        .highlight-topic.active { background-color: #fef08a; padding: 2px; border-radius: 4px; }
+        
+        .highlight-transition { background-color: transparent; transition: background-color 0.3s; }
+        .highlight-transition.active { background-color: #bbf7d0; padding: 2px; border-radius: 4px; }
+        
+        .highlight-thesis { background-color: transparent; transition: background-color 0.3s; font-weight: normal; }
+        .highlight-thesis.active { background-color: #bfdbfe; font-weight: bold; padding: 2px; border-radius: 4px; }
+
+        .sandwich-layer { transition: transform 0.2s, box-shadow 0.2s; cursor: pointer; }
+        .sandwich-layer:hover { transform: translateY(-2px); box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06); }
+        
+        .nav-item.active { background-color: #1e3a8a; color: white; border-left: 4px solid #fbbf24; }
+        .nav-item { border-left: 4px solid transparent; }
+        
+        .view-section { display: none; animation: fadeIn 0.4s ease-in-out; }
+        .view-section.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .practice-card { transition: all 0.3s ease; }
+        .scramble-item { cursor: grab; transition: all 0.2s; }
+        .scramble-item:active { cursor: grabbing; scale: 0.98; }
+        
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .animate-spin-slow { animation: spin 1.5s linear infinite; }
+        
+        /* Custom scrollbar for vocab table */
+        .table-container::-webkit-scrollbar { width: 8px; height: 8px; }
+        .table-container::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 4px; }
+        .table-container::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .table-container::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col md:flex-row">
+
+    <nav class="bg-blue-950 text-slate-300 w-full md:w-64 flex-shrink-0 md:min-h-screen shadow-xl z-20 flex flex-col h-full sticky top-0">
+        <div class="p-6 text-center md:text-left border-b border-blue-800 bg-blue-950">
+            <h1 class="text-2xl font-bold text-white tracking-tight">🎓 BacII Prep</h1>
+            <p class="text-sm mt-2 text-blue-300">English Writing Masterclass</p>
+        </div>
+        <div class="flex flex-row md:flex-col overflow-x-auto md:overflow-y-auto p-2 md:p-0 flex-1">
+            <button onclick="navigate('dashboard')" id="nav-dashboard" class="nav-item active flex-shrink-0 w-auto md:w-full text-left px-6 py-4 hover:bg-blue-900 transition-colors flex items-center gap-3">
+                <span class="text-xl">📊</span> Overview
+            </button>
+            <button onclick="navigate('paragraph')" id="nav-paragraph" class="nav-item flex-shrink-0 w-auto md:w-full text-left px-6 py-4 hover:bg-blue-900 transition-colors flex items-center gap-3">
+                <span class="text-xl">🥪</span> The Paragraph
+            </button>
+            <button onclick="navigate('essay')" id="nav-essay" class="nav-item flex-shrink-0 w-auto md:w-full text-left px-6 py-4 hover:bg-blue-900 transition-colors flex items-center gap-3">
+                <span class="text-xl">🏗️</span> Full Essay
+            </button>
+            <button onclick="navigate('samples')" id="nav-samples" class="nav-item flex-shrink-0 w-auto md:w-full text-left px-6 py-4 hover:bg-blue-900 transition-colors flex items-center gap-3">
+                <span class="text-xl">📖</span> Exam Samples
+            </button>
+            <button onclick="navigate('practice')" id="nav-practice" class="nav-item flex-shrink-0 w-auto md:w-full text-left px-6 py-4 hover:bg-blue-900 transition-colors flex items-center gap-3">
+                <span class="text-xl">✏️</span> Practice
+            </button>
+            <button onclick="navigate('vocab')" id="nav-vocab" class="nav-item flex-shrink-0 w-auto md:w-full text-left px-6 py-4 hover:bg-blue-900 transition-colors flex items-center gap-3">
+                <span class="text-xl">📚</span> Vocabulary
+            </button>
+            <button onclick="navigate('generator')" id="nav-generator" class="nav-item flex-shrink-0 w-auto md:w-full text-left px-6 py-4 hover:bg-blue-900 transition-colors flex items-center gap-3 bg-indigo-900 text-indigo-100 font-semibold shadow-inner">
+                <span class="text-xl">✨</span> AI Assistant
+            </button>
+            <button onclick="navigate('rules')" id="nav-rules" class="nav-item flex-shrink-0 w-auto md:w-full text-left px-6 py-4 hover:bg-blue-900 transition-colors flex items-center gap-3 border-t border-blue-800 mt-auto md:mt-0">
+                <span class="text-xl">⚖️</span> Grading & Rules
+            </button>
+        </div>
+    </nav>
+
+    <main class="flex-1 p-4 md:p-8 lg:p-12 overflow-y-auto w-full max-w-6xl mx-auto h-screen relative">
+
+        <!-- Dashboard View -->
+        <div id="dashboard" class="view-section active">
+            <header class="mb-10">
+                <h2 class="text-3xl md:text-4xl font-extrabold text-blue-950 mb-4">Welcome to Your BacII Writing Guide</h2>
+                <p class="text-lg text-slate-600 leading-relaxed bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+                    This interactive tool is designed specifically for Cambodian Grade 12 students. The national exam writing section requires precision, clear structure, and strict adherence to rules. Here, we will break down complex writing tasks into simple, manageable steps. Explore the sidebar to master short paragraphs, full essays, and to analyze real past exam papers.
+                </p>
+            </header>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 mb-8">
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 hover:shadow-md transition-shadow cursor-pointer flex flex-col items-center text-center" onclick="navigate('paragraph')">
+                    <div class="text-3xl mb-2">📝</div>
+                    <h3 class="text-md font-bold text-blue-900">Short Task</h3>
+                    <p class="text-xs text-slate-500 mt-1">100-150 words</p>
+                </div>
+                
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 hover:shadow-md transition-shadow cursor-pointer flex flex-col items-center text-center" onclick="navigate('essay')">
+                    <div class="text-3xl mb-2">🏛️</div>
+                    <h3 class="text-md font-bold text-blue-900">Long Task</h3>
+                    <p class="text-xs text-slate-500 mt-1">150-250 words</p>
+                </div>
+
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 hover:shadow-md transition-shadow cursor-pointer flex flex-col items-center text-center" onclick="navigate('practice')">
+                    <div class="text-3xl mb-2">✏️</div>
+                    <h3 class="text-md font-bold text-blue-900">Worksheets</h3>
+                    <p class="text-xs text-slate-500 mt-1">Interactive drills</p>
+                </div>
+                
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 hover:shadow-md transition-shadow cursor-pointer flex flex-col items-center text-center" onclick="navigate('vocab')">
+                    <div class="text-3xl mb-2">📚</div>
+                    <h3 class="text-md font-bold text-blue-900">Vocabulary</h3>
+                    <p class="text-xs text-slate-500 mt-1">Essential words</p>
+                </div>
+
+                <div class="bg-indigo-50 p-5 rounded-xl shadow-sm border border-indigo-200 hover:shadow-md transition-shadow cursor-pointer flex flex-col items-center text-center" onclick="navigate('generator')">
+                    <div class="text-3xl mb-2">✨</div>
+                    <h3 class="text-md font-bold text-indigo-900">AI Assistant</h3>
+                    <p class="text-xs text-indigo-600 mt-1">Generate examples</p>
+                </div>
+            </div>
+
+            <div class="bg-red-50 border-l-4 border-red-600 p-6 rounded-r-xl shadow-sm">
+                <h3 class="text-xl font-bold text-red-800 mb-2 flex items-center gap-2"><span>⚠️</span> CRITICAL EXAM WARNING</h3>
+                <p class="text-red-900 font-medium">NEVER write your real name or your friends' names on the writing section of the BacII exam. Doing so will result in an automatic score of ZERO for the entire writing paper.</p>
+            </div>
+        </div>
+        
+        <!-- Vocabulary View -->
+        <div id="vocab" class="view-section">
+            <header class="mb-8">
+                <h2 class="text-3xl font-extrabold text-blue-950 mb-4 flex items-center gap-3">
+                    <span class="text-4xl">📚</span> Academic Vocabulary Builder
+                </h2>
+                <p class="text-lg text-slate-600 leading-relaxed bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+                    To achieve a high score in the Content and Grammar sections, you must use strong academic vocabulary and clear transition words. Explore this curated list of essential BacII words, complete with Khmer translations and context examples from real exam topics.
+                </p>
+            </header>
+
+            <div class="bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden flex flex-col max-h-[70vh]">
+                <div class="bg-slate-50 p-4 border-b border-slate-200 flex flex-col md:flex-row gap-4 items-center justify-between">
+                    <div class="relative w-full md:w-1/2">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">🔍</span>
+                        <input type="text" id="vocab-search" onkeyup="filterVocab()" placeholder="Search in English or Khmer..." class="w-full pl-10 pr-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition-shadow shadow-sm">
+                    </div>
+                    <select id="vocab-filter" onchange="filterVocab()" class="w-full md:w-auto px-4 py-2 border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-sm font-medium text-slate-700">
+                        <option value="All">All Categories</option>
+                        <option value="Transition">Transitions & Linking</option>
+                        <option value="Verb">Academic Verbs</option>
+                        <option value="Noun">Academic Nouns</option>
+                        <option value="Adjective">Adjectives & Adverbs</option>
+                    </select>
+                </div>
+                
+                <div class="overflow-y-auto table-container flex-1 bg-white">
+                    <table class="w-full text-left border-collapse">
+                        <thead class="bg-blue-900 text-white sticky top-0 z-10 shadow-sm">
+                            <tr>
+                                <th class="py-3 px-4 font-semibold text-sm tracking-wider uppercase">Word & Type</th>
+                                <th class="py-3 px-4 font-semibold text-sm tracking-wider uppercase w-1/4">Khmer Meaning</th>
+                                <th class="py-3 px-4 font-semibold text-sm tracking-wider uppercase w-1/2">Exam Context Sentence</th>
+                            </tr>
+                        </thead>
+                        <tbody id="vocab-table-body" class="text-slate-700 divide-y divide-slate-200">
+                            <!-- Injected via JS -->
+                        </tbody>
+                    </table>
+                    <div id="vocab-no-results" class="hidden p-8 text-center text-slate-500 italic">No vocabulary words found matching your search.</div>
+                </div>
+                
+                <div class="bg-slate-50 p-3 border-t border-slate-200 text-center text-xs text-slate-500 font-medium">
+                    Showing <span id="vocab-count">0</span> essential academic words for BacII preparation.
+                </div>
+            </div>
+        </div>
+
+        <!-- AI Generator View -->
+        <div id="generator" class="view-section">
+            <header class="mb-8">
+                <h2 class="text-3xl font-extrabold text-blue-950 mb-4 flex items-center gap-3">
+                    <span class="text-4xl">✨</span> BacII Topic Generator
+                </h2>
+                <p class="text-lg text-slate-600 leading-relaxed bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+                    Stuck on a practice topic? Use this AI Assistant to instantly generate a visual mind map, a structural outline, a perfect paragraph, or a full 5-paragraph essay based on BacII standards. <strong>Remember:</strong> Use these as study models, not to memorize!
+                </p>
+            </header>
+
+            <div class="bg-white p-6 rounded-xl shadow-lg border border-slate-200 mb-8">
+                <div class="flex flex-col gap-4">
+                    <div>
+                        <label for="ai-topic" class="block text-sm font-bold text-slate-700 uppercase tracking-wide mb-2">Enter your Exam Topic:</label>
+                        <input type="text" id="ai-topic" placeholder="e.g., The advantages of using smartphones in education" class="w-full p-4 border-2 border-slate-300 rounded-xl focus:ring-4 focus:ring-indigo-100 focus:border-indigo-500 outline-none text-lg transition-all" value="The importance of reading books">
+                    </div>
+                    
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mt-2">
+                        <button onclick="triggerGeneration('brainstorm')" class="ai-btn p-3 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg hover:bg-emerald-100 font-semibold transition-colors flex flex-col items-center gap-1 shadow-sm hover:shadow">
+                            <span class="text-xl">💡</span> Brainstorm Mind Map
+                        </button>
+                        <button onclick="triggerGeneration('outline')" class="ai-btn p-3 bg-blue-50 text-blue-700 border border-blue-200 rounded-lg hover:bg-blue-100 font-semibold transition-colors flex flex-col items-center gap-1 shadow-sm hover:shadow">
+                            <span class="text-xl">📋</span> Outline Draft
+                        </button>
+                        <button onclick="triggerGeneration('paragraph')" class="ai-btn p-3 bg-purple-50 text-purple-700 border border-purple-200 rounded-lg hover:bg-purple-100 font-semibold transition-colors flex flex-col items-center gap-1 shadow-sm hover:shadow">
+                            <span class="text-xl">📝</span> Paragraph
+                        </button>
+                        <button onclick="triggerGeneration('essay')" class="ai-btn p-3 bg-indigo-600 text-white border border-indigo-700 rounded-lg hover:bg-indigo-700 font-bold transition-colors shadow flex flex-col items-center gap-1 hover:shadow-md">
+                            <span class="text-xl">🏛️</span> Full Essay
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Output Display Area -->
+            <div class="relative bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden min-h-[400px]">
+                <div class="bg-slate-100 p-3 border-b border-slate-200 flex justify-between items-center">
+                    <span class="text-xs font-bold text-slate-500 uppercase tracking-widest" id="output-badge">Assistant Output</span>
+                    <button onclick="copyOutput()" class="text-xs font-bold text-slate-500 hover:text-blue-600 px-3 py-1 rounded bg-white border border-slate-200 shadow-sm transition-colors focus:ring-2 focus:ring-blue-300">Copy Text</button>
+                </div>
+                
+                <div class="p-8 md:p-12 relative">
+                    <!-- Loading State -->
+                    <div id="ai-loading" class="hidden absolute inset-0 bg-white/90 z-10 flex flex-col items-center justify-center">
+                        <div class="w-12 h-12 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin-slow mb-4"></div>
+                        <p class="text-indigo-800 font-bold animate-pulse">Generating academic content...</p>
+                        <p class="text-sm text-slate-500 mt-2">Applying BacII structure rules</p>
+                    </div>
+
+                    <!-- Content State -->
+                    <div id="ai-output" class="prose prose-slate max-w-none prose-p:leading-relaxed font-serif text-lg min-h-[300px]">
+                        <div class="text-center text-slate-400 mt-20 italic">
+                            Enter a topic above and select an action to generate content.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Paragraph View -->
+        <div id="paragraph" class="view-section">
+            <header class="mb-8">
+                <h2 class="text-3xl font-extrabold text-blue-950 mb-4">The Paragraph Sandwich (TSC Method)</h2>
+                <p class="text-lg text-slate-600 leading-relaxed bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+                    A strong paragraph is the foundation of all academic writing. For the BacII exam, a paragraph should be a single group of sentences focused on exactly one main idea. We use the "Sandwich" structure (TSC: Topic, Supporting, Concluding) to ensure the examiner can easily follow your logic. Click the layers below to explore how it works.
+                </p>
+            </header>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-10">
+                <div class="flex flex-col gap-3">
+                    <div class="sandwich-layer bg-amber-200 p-6 rounded-t-3xl border-2 border-amber-400 text-center" onclick="showSandwichDetails('topic')">
+                        <h4 class="font-bold text-amber-900 text-xl">Top Bread 🍞</h4>
+                        <p class="text-amber-800 font-medium">Topic Sentence (T)</p>
+                    </div>
+                    
+                    <div class="sandwich-layer bg-red-800 p-4 rounded-lg border-2 border-red-900 text-center" onclick="showSandwichDetails('support1')">
+                        <p class="text-white font-medium">Meat 🥩: Supporting Detail 1</p>
+                    </div>
+                    <div class="sandwich-layer bg-green-500 p-3 rounded-lg border-2 border-green-600 text-center" onclick="showSandwichDetails('support2')">
+                        <p class="text-white font-medium">Lettuce 🥬: Supporting Detail 2</p>
+                    </div>
+                    <div class="sandwich-layer bg-yellow-400 p-3 rounded-lg border-2 border-yellow-500 text-center" onclick="showSandwichDetails('support3')">
+                        <p class="text-yellow-900 font-medium">Cheese 🧀: Supporting Detail 3</p>
+                    </div>
+
+                    <div class="sandwich-layer bg-amber-200 p-6 rounded-b-3xl border-2 border-amber-400 text-center mt-1" onclick="showSandwichDetails('conclusion')">
+                        <h4 class="font-bold text-amber-900 text-xl">Bottom Bread 🍞</h4>
+                        <p class="text-amber-800 font-medium">Concluding Sentence (C)</p>
+                    </div>
+                </div>
+
+                <div class="bg-white p-8 rounded-xl shadow-lg border border-slate-200 h-full flex flex-col justify-center">
+                    <h3 id="sandwich-title" class="text-2xl font-bold text-blue-900 mb-4">Interactive Builder</h3>
+                    <p id="sandwich-desc" class="text-slate-600 mb-6 text-lg">Click on the sandwich layers on the left to see detailed explanations and examples for each part of a paragraph.</p>
+                    <div id="sandwich-example" class="bg-slate-100 p-4 rounded-lg border border-slate-300 font-mono text-sm text-slate-700 italic hidden">
+                        <!-- Content injected via JS -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Essay View -->
+        <div id="essay" class="view-section">
+            <header class="mb-8">
+                <h2 class="text-3xl font-extrabold text-blue-950 mb-4">The 5-Paragraph Essay Architecture</h2>
+                <p class="text-lg text-slate-600 leading-relaxed bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+                    When the exam asks for 150-250 words, you must expand your ideas into a full essay. The standard structure used in Cambodia and globally is the Five-Paragraph format. This structure clearly separates your introduction, your distinct arguments (body), and your final summary (conclusion).
+                </p>
+            </header>
+
+            <div class="grid grid-cols-1 md:grid-cols-5 gap-4 mb-8">
+                <button onclick="setEssayStep(0)" id="btn-step-0" class="essay-step-btn bg-blue-900 text-white p-4 rounded-lg font-bold text-center transition-transform hover:scale-105">1. Intro</button>
+                <button onclick="setEssayStep(1)" id="btn-step-1" class="essay-step-btn bg-slate-200 text-slate-700 p-4 rounded-lg font-bold text-center transition-transform hover:scale-105">2. Body I</button>
+                <button onclick="setEssayStep(2)" id="btn-step-2" class="essay-step-btn bg-slate-200 text-slate-700 p-4 rounded-lg font-bold text-center transition-transform hover:scale-105">3. Body II</button>
+                <button onclick="setEssayStep(3)" id="btn-step-3" class="essay-step-btn bg-slate-200 text-slate-700 p-4 rounded-lg font-bold text-center transition-transform hover:scale-105">4. Body III</button>
+                <button onclick="setEssayStep(4)" id="btn-step-4" class="essay-step-btn bg-slate-200 text-slate-700 p-4 rounded-lg font-bold text-center transition-transform hover:scale-105">5. Conclusion</button>
+            </div>
+
+            <div class="bg-white p-8 rounded-xl shadow-lg border border-slate-200">
+                <div class="flex flex-col lg:flex-row gap-8">
+                    <div class="lg:w-1/2">
+                        <h3 id="essay-step-title" class="text-2xl font-bold text-blue-900 mb-3">The Introduction</h3>
+                        <p id="essay-step-desc" class="text-slate-700 mb-4">The introduction is your first impression. It should start with a general hook about the topic and narrow down to a specific <strong>Thesis Statement</strong>. The thesis statement is the roadmap of your essay—it lists the 3 main points you will discuss.</p>
+                        
+                        <div class="bg-blue-50 p-4 rounded-lg border border-blue-100">
+                            <h4 class="font-bold text-blue-800 mb-2">Key Vocabulary 🇰🇭</h4>
+                            <p id="essay-step-vocab" class="text-sm text-slate-600"><span class="font-bold">Thesis Statement</span> = ល្បះបង្ហាញគោលបំណង</p>
+                        </div>
+                    </div>
+                    <div class="lg:w-1/2 bg-slate-50 p-6 rounded-lg border border-slate-200">
+                        <span class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 block">Example Segment</span>
+                        <div id="essay-step-example" class="text-slate-800 leading-relaxed font-serif">
+                            In today's interconnected world, the English language has become one of the most important tools for communication. It is not only a subject studied in schools but also a global language. <span class="bg-blue-200 font-bold px-1 rounded">Understanding English opens doors to education, career opportunities, and cultural exchange</span>, making it an essential skill in modern life.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Samples View -->
+        <div id="samples" class="view-section">
+            <header class="mb-8">
+                <h2 class="text-3xl font-extrabold text-blue-950 mb-4">Exam Sample Reader</h2>
+                <p class="text-lg text-slate-600 leading-relaxed bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+                    Analyzing successful past papers is the best way to prepare. This interactive reader contains actual examples tailored for the BacII. Use the interactive highlighters below to train your eye to spot the critical structural elements the examiners look for.
+                </p>
+            </header>
+
+            <div class="bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden">
+                <div class="bg-slate-100 p-4 border-b border-slate-200 flex flex-col md:flex-row gap-4 justify-between items-center">
+                    <select id="sample-selector" class="p-2 border border-slate-300 rounded-lg bg-white text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 w-full md:w-auto" onchange="loadSample()">
+                        <option value="0">The Importance of English</option>
+                        <option value="1">Green, Clean City Campaign</option>
+                        <option value="2">The Benefits of Exercise</option>
+                    </select>
+                    
+                    <div class="flex flex-wrap gap-2 w-full md:w-auto justify-end">
+                        <button onclick="toggleHighlight('topic')" id="btn-hl-topic" class="px-3 py-1 text-sm rounded-full border border-yellow-400 bg-yellow-50 text-yellow-800 transition-colors">Toggle Topic Sentences</button>
+                        <button onclick="toggleHighlight('transition')" id="btn-hl-transition" class="px-3 py-1 text-sm rounded-full border border-green-400 bg-green-50 text-green-800 transition-colors">Toggle Transitions</button>
+                        <button onclick="toggleHighlight('thesis')" id="btn-hl-thesis" class="px-3 py-1 text-sm rounded-full border border-blue-400 bg-blue-50 text-blue-800 transition-colors">Toggle Thesis</button>
+                    </div>
+                </div>
+                
+                <div class="p-8 md:p-12">
+                    <h2 id="reader-title" class="text-2xl md:text-3xl font-bold text-center mb-8 text-blue-950 font-serif"></h2>
+                    <div id="reader-content" class="text-lg leading-relaxed text-slate-800 font-serif space-y-6 max-w-3xl mx-auto">
+                        <!-- Injected via JS -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Practice View -->
+        <div id="practice" class="view-section">
+            <header class="mb-8">
+                <h2 class="text-3xl font-extrabold text-blue-950 mb-4">Interactive Worksheet Practice</h2>
+                <p class="text-lg text-slate-600 leading-relaxed bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+                    Apply what you have learned with these interactive exercises. Practice organizing your thoughts, building thesis statements, and self-checking your work against the official rubric.
+                </p>
+            </header>
+
+            <div class="space-y-12">
+                <section class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+                    <h3 class="text-xl font-bold text-blue-900 mb-4 flex items-center gap-2"><span>🧩</span> Task 1: Paragraph Scramble</h3>
+                    <p class="text-slate-600 mb-4 italic text-sm">Organize these sentences into a logical paragraph. Look for Topic (T), Supporting (S), and Concluding (C) signals.</p>
+                    
+                    <div id="scramble-container" class="space-y-2 mb-6"></div>
+                    
+                    <button onclick="checkScramble()" class="px-6 py-2 bg-blue-600 text-white rounded-lg font-bold hover:bg-blue-700 transition-colors">Check My Order</button>
+                    <div id="scramble-feedback" class="mt-4 p-4 rounded-lg hidden font-medium"></div>
+                </section>
+
+                <section class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+                    <h3 class="text-xl font-bold text-blue-900 mb-4 flex items-center gap-2"><span>🏗️</span> Task 2: Thesis Statement Formula</h3>
+                    <p class="text-slate-600 mb-6">Enter three reasons why a student should study hard. The tool will help you combine them into a proper BacII-style thesis statement.</p>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Reason 1</label>
+                            <input type="text" id="thesis-r1" placeholder="e.g. Pass exams" class="w-full p-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Reason 2</label>
+                            <input type="text" id="thesis-r2" placeholder="e.g. Get a job" class="w-full p-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Reason 3</label>
+                            <input type="text" id="thesis-r3" placeholder="e.g. Make parents proud" class="w-full p-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                        </div>
+                    </div>
+
+                    <div class="bg-blue-50 p-6 rounded-xl border border-blue-200">
+                        <h4 class="text-blue-800 font-bold mb-2">Your Generated Thesis:</h4>
+                        <p id="generated-thesis" class="text-xl text-slate-700 italic">"Study hard because it allows students to [Reason 1], [Reason 2], and [Reason 3]."</p>
+                    </div>
+                </section>
+            </div>
+        </div>
+
+        <!-- Rules View -->
+        <div id="rules" class="view-section">
+            <header class="mb-8">
+                <h2 class="text-3xl font-extrabold text-blue-950 mb-4">Grading Rubric & Rules</h2>
+                <p class="text-lg text-slate-600 leading-relaxed bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+                    Understanding how you are graded is the first step to maximizing your score. The BacII English writing section is typically graded out of 10 points based on specific criteria. The chart below visualizes the breakdown of these points based on official marking guidelines.
+                </p>
+            </header>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+                <div class="bg-white p-6 rounded-xl shadow-lg border border-slate-200">
+                    <h3 class="text-xl font-bold text-center text-slate-700 mb-4">BacII Writing Score Distribution (10 Pts)</h3>
+                    <div class="chart-container">
+                        <canvas id="rubricChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="space-y-6">
+                    <div class="bg-white p-6 rounded-xl shadow-sm border-l-4 border-blue-500">
+                        <h4 class="text-xl font-bold text-blue-900 mb-2">Content (4 Points - 40%)</h4>
+                        <p class="text-slate-600">This is the most critical area. You must directly answer the prompt. Are your ideas relevant? Do you have clear reasons and examples? A strong Thesis Statement and clear Topic Sentences secure these points.</p>
+                    </div>
+                    
+                    <div class="bg-white p-6 rounded-xl shadow-sm border-l-4 border-emerald-500">
+                        <h4 class="text-xl font-bold text-emerald-900 mb-2">Grammar (3 Points - 30%)</h4>
+                        <p class="text-slate-600">Examiners look for correct tense usage, subject-verb agreement, and proper sentence structure. Keep sentences simple and accurate rather than complex and broken.</p>
+                    </div>
+                    
+                    <div class="bg-white p-6 rounded-xl shadow-sm border-l-4 border-purple-500">
+                        <h4 class="text-xl font-bold text-purple-900 mb-2">Spelling & Mechanics (3 Points - 30%)</h4>
+                        <p class="text-slate-600">Words must be spelled correctly. Proper capitalization (start of sentences, proper nouns) and punctuation (periods, commas after transition words) are required.</p>
+                    </div>
+                    
+                    <div class="bg-red-50 p-6 rounded-xl shadow-sm border border-red-200">
+                        <h4 class="text-xl font-bold text-red-800 mb-2 flex items-center gap-2"><span>🚫</span> The Golden Rule</h4>
+                        <p class="text-red-900 font-medium">Under no circumstances should you write personal names (yours or your friends) in the essay. The Ministry of Education implements this to prevent cheating/signaling. Violation means an automatic ZERO.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        const views = ['dashboard', 'paragraph', 'essay', 'samples', 'practice', 'vocab', 'generator', 'rules'];
+
+        function navigate(targetView) {
+            views.forEach(view => {
+                document.getElementById(view).classList.remove('active');
+                const navItem = document.getElementById('nav-' + view);
+                if (navItem) {
+                    if(view === 'generator') navItem.classList.remove('bg-indigo-700');
+                    else navItem.classList.remove('active');
+                }
+            });
+            
+            document.getElementById(targetView).classList.add('active');
+            const targetNav = document.getElementById('nav-' + targetView);
+            if(targetView === 'generator') {
+                targetNav.classList.add('bg-indigo-700');
+            } else {
+                targetNav.classList.add('active');
+            }
+            window.scrollTo(0, 0);
+        }
+
+        // --- Core UI Logic (Sandwich, Essay Builder, Reader) ---
+        const sandwichData = {
+            topic: { title: "The Topic Sentence", desc: "This is the very first sentence of your paragraph. It must clearly state the main idea.", example: "English is a global language that is very important for Cambodian students today." },
+            support1: { title: "Supporting Detail 1", desc: "Your first reason or piece of evidence. Always start with a transition word.", example: "First, it helps us in education because many textbooks and research materials are written in English." },
+            support2: { title: "Supporting Detail 2", desc: "Your second reason. Builds upon the first to create a strong argument.", example: "Second, it helps us find good jobs because many international companies require English speakers." },
+            support3: { title: "Supporting Detail 3", desc: "Your final reason or example.", example: "Finally, it allows us to communicate and share ideas with people from all around the world." },
+            conclusion: { title: "The Concluding Sentence", desc: "The final sentence summarizes the paragraph.", example: "In conclusion, learning English is an essential key to unlocking a bright future." }
+        };
+
+        function showSandwichDetails(layer) {
+            const data = sandwichData[layer];
+            document.getElementById('sandwich-title').innerText = data.title;
+            document.getElementById('sandwich-desc').innerText = data.desc;
+            const exBox = document.getElementById('sandwich-example');
+            exBox.innerText = `"${data.example}"`;
+            exBox.classList.remove('hidden');
+        }
+
+        const essayStepsData = [
+            { title: "The Introduction", desc: "Start with a general hook and end with a specific Thesis Statement.", vocab: "<span class='font-bold'>Thesis Statement</span> = ល្បះបង្ហាញគោលបំណង", example: "In today's interconnected world, the English language has become one of the most important tools for communication. It is not only a subject studied in schools but also a global language. <span class='bg-blue-200 font-bold px-1 rounded'>Understanding English opens doors to education, career opportunities, and cultural exchange</span>, making it an essential skill in modern life." },
+            { title: "Body Paragraph I", desc: "Focus ONLY on the first point mentioned in your thesis.", vocab: "<span class='font-bold'>Topic Sentence</span> = ល្បះប្រធានបទ", example: "<span class='bg-yellow-200 px-1 rounded'>First, English is important in education.</span> Many textbooks, research papers, and academic resources are written in English." },
+            { title: "Body Paragraph II", desc: "Focus ONLY on your second point. Use a transition word.", vocab: "<span class='font-bold'>Transition Word</span> = ពាក្យភ្ជាប់សេចក្ដី", example: "<span class='bg-yellow-200 px-1 rounded'><span class='bg-green-200 px-1 rounded'>Second</span>, English is valuable for career opportunities.</span> In today's job market, many companies require employees who can communicate in English." },
+            { title: "Body Paragraph III", desc: "Focus ONLY on your final point.", vocab: "<span class='font-bold'>Supporting Details</span> = ព័ត៌មានលម្អិតគាំទ្រ", example: "<span class='bg-yellow-200 px-1 rounded'><span class='bg-green-200 px-1 rounded'>Third</span>, English helps people connect across cultures.</span> It serves as a bridge language between people who do not share the same mother tongue." },
+            { title: "The Conclusion", desc: "Restate your main ideas using different words.", vocab: "<span class='font-bold'>Conclusion</span> = សេចក្តីសន្និដ្ឋាន", example: "<span class='bg-green-200 px-1 rounded'>In conclusion</span>, the English language plays a vital role in education, career development, and global communication." }
+        ];
+
+        function setEssayStep(index) {
+            for(let i=0; i<5; i++) {
+                const btn = document.getElementById('btn-step-' + i);
+                if(i === index) {
+                    btn.classList.replace('bg-slate-200', 'bg-blue-900');
+                    btn.classList.replace('text-slate-700', 'text-white');
+                } else {
+                    btn.classList.replace('bg-blue-900', 'bg-slate-200');
+                    btn.classList.replace('text-white', 'text-slate-700');
+                }
+            }
+            const data = essayStepsData[index];
+            document.getElementById('essay-step-title').innerText = data.title;
+            document.getElementById('essay-step-desc').innerText = data.desc;
+            document.getElementById('essay-step-vocab').innerHTML = data.vocab;
+            document.getElementById('essay-step-example').innerHTML = data.example;
+        }
+
+        const essaySamples = [
+            {
+                title: "The Importance of the English Language",
+                content: `<p>In today's interconnected world, the English language has become one of the most important tools for communication. It is not only a subject studied in schools but also a global language that connects people from different countries and cultures. <span class="highlight-thesis">Understanding English opens doors to education, career opportunities, and cultural exchange, making it an essential skill in modern life.</span></p><p><span class="highlight-topic"><span class="highlight-transition">First</span>, English is important in education.</span> Many textbooks, research papers, and academic resources are written in English. Students who understand English have access to a wider range of knowledge and can study at universities around the world. For this reason, English is often called the "language of learning".</p><p><span class="highlight-topic"><span class="highlight-transition">Second</span>, English is valuable for career opportunities.</span> In today's job market, many companies require employees who can communicate in English, especially in international business, science, and technology. Knowing English increases the chances of getting a good job and working with people from different countries. It is truly a key to professional success.</p><p><span class="highlight-topic"><span class="highlight-transition">Third</span>, English helps people connect across cultures.</span> It is spoken as a first or second language in many parts of the world and serves as a bridge language between people who do not share the same mother tongue. Through English, people can make friends, share ideas, and understand different cultures.</p><p><span class="highlight-transition">In conclusion</span>, the English language plays a vital role in education, career development, and global communication. It is more than just a subject in school; it is a skill that can shape one's future. Learning English helps people achieve their goals and connect with the world, making it one of the most important languages today.</p>`
+            }
+        ];
+
+        function loadSample() {
+            document.getElementById('reader-title').innerText = essaySamples[0].title;
+            document.getElementById('reader-content').innerHTML = essaySamples[0].content;
+            resetHighlights();
+        }
+
+        let hlState = { topic: false, transition: false, thesis: false };
+
+        function toggleHighlight(type) {
+            hlState[type] = !hlState[type];
+            const btn = document.getElementById('btn-hl-' + type);
+            const elements = document.querySelectorAll('.highlight-' + type);
+            if(hlState[type]) {
+                btn.classList.add('ring-2', 'ring-offset-1', 'font-bold');
+                elements.forEach(el => el.classList.add('active'));
+            } else {
+                btn.classList.remove('ring-2', 'ring-offset-1', 'font-bold');
+                elements.forEach(el => el.classList.remove('active'));
+            }
+        }
+
+        function resetHighlights() {
+            ['topic', 'transition', 'thesis'].forEach(type => {
+                hlState[type] = false;
+                const btn = document.getElementById('btn-hl-' + type);
+                if(btn) btn.classList.remove('ring-2', 'ring-offset-1', 'font-bold');
+            });
+        }
+
+        // --- Practice Worksheet Logic ---
+        const scramblePool = [
+            { text: "English is a global language that is very important for Cambodian students today.", type: "T" },
+            { text: "First, it helps us in education because many textbooks and research materials are in English.", type: "S" },
+            { text: "Second, it helps us find good jobs with international companies in Cambodia.", type: "S" },
+            { text: "Finally, it allows us to communicate and share ideas with people all over the world.", type: "S" },
+            { text: "In conclusion, learning English is an essential key to unlocking a bright future.", type: "C" }
+        ];
+
+        let dragSrcEl = null;
+
+        function initScramble() {
+            const container = document.getElementById('scramble-container');
+            const shuffled = [...scramblePool].sort(() => Math.random() - 0.5);
+            container.innerHTML = '';
+            shuffled.forEach((item, index) => {
+                const div = document.createElement('div');
+                div.className = "scramble-item p-3 bg-slate-50 border border-slate-200 rounded-lg shadow-sm flex items-center gap-3";
+                div.draggable = true;
+                div.dataset.type = item.type;
+                div.dataset.text = item.text;
+                div.innerHTML = `<span class="bg-slate-200 px-2 py-1 rounded text-xs font-bold text-slate-500">${index + 1}</span><span class="text-slate-700">${item.text}</span>`;
+                div.addEventListener('dragstart', handleDragStart);
+                div.addEventListener('dragover', handleDragOver);
+                div.addEventListener('drop', handleDrop);
+                container.appendChild(div);
+            });
+        }
+
+        function handleDragStart(e) { dragSrcEl = this; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/html', this.innerHTML); e.dataTransfer.setData('type', this.dataset.type); e.dataTransfer.setData('text', this.dataset.text); }
+        function handleDragOver(e) { if (e.preventDefault) e.preventDefault(); e.dataTransfer.dropEffect = 'move'; return false; }
+        function handleDrop(e) {
+            if (e.stopPropagation) e.stopPropagation();
+            if (dragSrcEl != this) {
+                const tText = this.dataset.text; const tType = this.dataset.type; const tHTML = this.innerHTML;
+                this.innerHTML = dragSrcEl.innerHTML; this.dataset.text = dragSrcEl.dataset.text; this.dataset.type = dragSrcEl.dataset.type;
+                dragSrcEl.innerHTML = tHTML; dragSrcEl.dataset.text = tText; dragSrcEl.dataset.type = tType;
+            }
+            return false;
+        }
+
+        function checkScramble() {
+            const items = Array.from(document.querySelectorAll('.scramble-item'));
+            const order = items.map(i => i.dataset.type);
+            const feedback = document.getElementById('scramble-feedback');
+            let isCorrect = order[0] === 'T' && order[order.length-1] === 'C';
+            feedback.classList.remove('hidden', 'bg-red-100', 'text-red-800', 'bg-green-100', 'text-green-800');
+            if (isCorrect) {
+                feedback.classList.add('bg-green-100', 'text-green-800');
+                feedback.innerHTML = "✨ Excellent! You placed the Topic Sentence (T) first and the Concluding Sentence (C) last.";
+            } else {
+                feedback.classList.add('bg-red-100', 'text-red-800');
+                feedback.innerHTML = "❌ Not quite. Remember: The Topic Sentence must come first, and the Concluding Sentence must come last.";
+            }
+        }
+
+        function updateThesis() {
+            const r1 = document.getElementById('thesis-r1').value || "[Reason 1]";
+            const r2 = document.getElementById('thesis-r2').value || "[Reason 2]";
+            const r3 = document.getElementById('thesis-r3').value || "[Reason 3]";
+            document.getElementById('generated-thesis').innerText = `"Study hard because it allows students to ${r1}, ${r2}, and ${r3}."`;
+        }
+        
+        // --- VOCABULARY BUILDER LOGIC ---
+        const vocabData = [
+            // Transitions
+            { word: "First", type: "Transition", khmer: "ទីមួយ / ដំបូង", example: "First, exercise plays a vital role in keeping the body strong." },
+            { word: "Second", type: "Transition", khmer: "ទីពីរ", example: "Second, English is valuable for career opportunities." },
+            { word: "Third", type: "Transition", khmer: "ទីបី", example: "Third, exercise increases energy levels." },
+            { word: "Finally", type: "Transition", khmer: "ចុងក្រោយ / ទីបំផុត", example: "Finally, technology allows us to connect with friends globally." },
+            { word: "In conclusion", type: "Transition", khmer: "សរុបសេចក្តីមក", example: "In conclusion, supporting the Green City campaign requires effort from all of us." },
+            { word: "Moreover", type: "Transition", khmer: "ជាងនេះទៅទៀត", example: "Moreover, reading books improves our vocabulary." },
+            { word: "Furthermore", type: "Transition", khmer: "លើសពីនេះទៅទៀត", example: "Furthermore, recycling helps reduce plastic waste in our environment." },
+            { word: "However", type: "Transition", khmer: "ទោះជាយ៉ាងណាក៏ដោយ", example: "However, spending too much time on smartphones can be harmful." },
+            { word: "Therefore", type: "Transition", khmer: "ហេតុដូច្នេះហើយ", example: "Therefore, students must balance their study time and leisure time." },
+            { word: "For example", type: "Transition", khmer: "ឧទាហរណ៍", example: "For example, when we buy coffee, we can wash and reuse the cup." },
+            { word: "For instance", type: "Transition", khmer: "ឧទាហរណ៍", example: "For instance, instead of buying bottled water, we can use reusable bottles." },
+            { word: "Additionally", type: "Transition", khmer: "បន្ថែមពីនេះ", example: "Additionally, we should try to bring reusable shopping bags." },
+            { word: "As a result", type: "Transition", khmer: "ជាលទ្ធផល", example: "As a result, the body gets more oxygen and nutrients." },
+            { word: "On the other hand", type: "Transition", khmer: "ផ្ទុយទៅវិញ", example: "On the other hand, traditional learning allows for face-to-face interaction." },
+            
+            // Academic Verbs
+            { word: "Improve", type: "Verb", khmer: "កែលម្អ / ធ្វើឱ្យប្រសើរឡើង", example: "Exercise is proven to improve mood and reduce stress." },
+            { word: "Provide", type: "Verb", khmer: "ផ្តល់ឱ្យ", example: "Regular exercise provides numerous advantages for physical health." },
+            { word: "Require", type: "Verb", khmer: "តម្រូវឱ្យ / ទាមទារ", example: "Many international companies require employees to speak English." },
+            { word: "Protect", type: "Verb", khmer: "ការពារ", example: "Everyone must take responsibility for protecting the environment." },
+            { word: "Reduce", type: "Verb", khmer: "កាត់បន្ថយ", example: "We can reduce plastic waste by using reusable bags." },
+            { word: "Increase", type: "Verb", khmer: "បង្កើន", example: "Knowing English increases the chances of getting a good job." },
+            { word: "Develop", type: "Verb", khmer: "អភិវឌ្ឍ / បង្កើត", example: "One of the most effective habits we can develop is recycling." },
+            { word: "Encourage", type: "Verb", khmer: "លើកទឹកចិត្ត", example: "Citizens should encourage others to use public bins properly." },
+            { word: "Participate", type: "Verb", khmer: "ចូលរួម", example: "Students should participate in the Green, Clean City campaign." },
+            { word: "Understand", type: "Verb", khmer: "យល់", example: "English helps people share ideas and understand different cultures." },
+            { word: "Communicate", type: "Verb", khmer: "ទំនាក់ទំនង", example: "The English language is an important tool to communicate globally." },
+            { word: "Achieve", type: "Verb", khmer: "សម្រេចបាន", example: "Learning English helps people achieve their academic goals." },
+            { word: "Maintain", type: "Verb", khmer: "ថែរក្សា", example: "Exercise is a crucial part of maintaining a healthy lifestyle." },
+            { word: "Promote", type: "Verb", khmer: "លើកកម្ពស់", example: "The government promotes good hygiene to attract tourists." },
+            { word: "Benefit", type: "Verb", khmer: "ទទួលបានអត្ថប្រយោជន៍", example: "Students benefit greatly from reading educational books." },
+            { word: "Attract", type: "Verb", khmer: "ទាក់ទាញ", example: "A clean city will attract more foreign tourists to Cambodia." },
+            { word: "Focus", type: "Verb", khmer: "ផ្តោតអារម្មណ៍", example: "Exercise helps you feel more alert and focused during the day." },
+            
+            // Academic Nouns
+            { word: "Advantage", type: "Noun", khmer: "អត្ថប្រយោជន៍ / ផលចំណេញ", example: "Exercise provides numerous advantages that improve mental health." },
+            { word: "Disadvantage", type: "Noun", khmer: "គុណវិបត្តិ / ផលវិបាក", example: "One disadvantage of social media is that it can waste time." },
+            { word: "Environment", type: "Noun", khmer: "បរិស្ថាន", example: "Keeping our environment free of litter is everyone's duty." },
+            { word: "Opportunity", type: "Noun", khmer: "ឱកាស", example: "Understanding English opens doors to many career opportunities." },
+            { word: "Education", type: "Noun", khmer: "ការអប់រំ", example: "Technology plays a massive role in modern education." },
+            { word: "Knowledge", type: "Noun", khmer: "ចំណេះដឹង", example: "Students have access to a wider range of knowledge online." },
+            { word: "Habit", type: "Noun", khmer: "ទម្លាប់", example: "We can all adopt good habits to keep our city clean." },
+            { word: "Responsibility", type: "Noun", khmer: "ការទទួលខុសត្រូវ", example: "Everyone must take responsibility for their own waste." },
+            { word: "Communication", type: "Noun", khmer: "ការទំនាក់ទំនង", example: "English is a global tool for international communication." },
+            { word: "Resource", type: "Noun", khmer: "ធនធាន / ឯកសារ", example: "Many textbooks and academic resources are written in English." },
+            { word: "Society", type: "Noun", khmer: "សង្គម", example: "Educated citizens contribute positively to their society." },
+            { word: "Solution", type: "Noun", khmer: "ដំណោះស្រាយ", example: "Recycling is a practical solution to the pollution problem." },
+            { word: "Benefit", type: "Noun", khmer: "អត្ថប្រយោជន៍", example: "The benefits of physical exercise are undeniable." },
+            { word: "Challenge", type: "Noun", khmer: "បញ្ហាប្រឈម / ឧបសគ្គ", example: "Students must be ready to take on challenges during exams." },
+            { word: "Impact", type: "Noun", khmer: "ឥទ្ធិពល / ផលប៉ះពាល់", example: "Pollution has a negative impact on our health." },
+            { word: "Pollution", type: "Noun", khmer: "ការបំពុល", example: "We must plant more trees to reduce air pollution." },
+            { word: "Tourist", type: "Noun", khmer: "ភ្ញៀវទេសចរ", example: "A clean city is welcoming to foreign tourists." },
+            
+            // Adjectives & Adverbs
+            { word: "Important", type: "Adjective", khmer: "សំខាន់", example: "It is important to make exercise a regular part of our routine." },
+            { word: "Essential", type: "Adjective", khmer: "ចាំបាច់បំផុត", example: "English is an essential skill in modern life." },
+            { word: "Crucial", type: "Adjective", khmer: "សំខាន់ខ្លាំង / សារវន្ត", example: "Exercise is a crucial part of maintaining a healthy lifestyle." },
+            { word: "Global", type: "Adjective", khmer: "សកលលោក", example: "English is not just a subject, but a global language." },
+            { word: "Effective", type: "Adjective", khmer: "មានប្រសិទ្ធភាព", example: "One of the most effective habits is reusing plastic." },
+            { word: "Regular", type: "Adjective", khmer: "ទៀងទាត់", example: "Regular physical activity allows people to relax." },
+            { word: "Numerous", type: "Adjective", khmer: "ជាច្រើន", example: "Exercise provides numerous advantages for the body." },
+            { word: "Valuable", type: "Adjective", khmer: "មានតម្លៃ", example: "English is highly valuable for finding a good job." },
+            { word: "Physical", type: "Adjective", khmer: "ផ្លូវកាយ", example: "Physical health is just as important as mental health." },
+            { word: "Mental", type: "Adjective", khmer: "ផ្លូវចិត្ត", example: "Exercise has great benefits for mental well-being." },
+            { word: "Significant", type: "Adjective", khmer: "គួរឱ្យកត់សម្គាល់", example: "Technology has caused a significant change in how we study." },
+            { word: "Negative", type: "Adjective", khmer: "អវិជ្ជមាន", example: "Throwing trash on the ground has a negative effect on the city." },
+            { word: "Positive", type: "Adjective", khmer: "វិជ្ជមាន", example: "The positive effects of working out are undeniable." },
+            { word: "Globally", type: "Adverb", khmer: "ទូទាំងពិភពលោក", example: "The English language connects people globally." },
+            { word: "Properly", type: "Adverb", khmer: "ឱ្យបានត្រឹមត្រូវ", example: "Citizens must use public trash bins properly." },
+            { word: "Especially", type: "Adverb", khmer: "ជាពិសេស", example: "English is useful, especially in international business." }
+        ];
+
+        function renderVocab(data) {
+            const tbody = document.getElementById('vocab-table-body');
+            const noResults = document.getElementById('vocab-no-results');
+            document.getElementById('vocab-count').innerText = data.length;
+            
+            tbody.innerHTML = '';
+            if(data.length === 0) {
+                noResults.classList.remove('hidden');
+                return;
+            }
+            
+            noResults.classList.add('hidden');
+            data.forEach(item => {
+                let badgeColor = "bg-slate-100 text-slate-600";
+                if(item.type === "Transition") badgeColor = "bg-amber-100 text-amber-800";
+                else if(item.type === "Verb") badgeColor = "bg-green-100 text-green-800";
+                else if(item.type === "Noun") badgeColor = "bg-blue-100 text-blue-800";
+                else if(item.type === "Adjective" || item.type === "Adverb") badgeColor = "bg-purple-100 text-purple-800";
+
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50 transition-colors";
+                tr.innerHTML = `
+                    <td class="py-3 px-4 border-b border-slate-200">
+                        <div class="font-bold text-slate-800 text-lg">${item.word}</div>
+                        <span class="inline-block mt-1 px-2 py-0.5 rounded text-xs font-semibold ${badgeColor}">${item.type}</span>
+                    </td>
+                    <td class="py-3 px-4 border-b border-slate-200 font-medium text-slate-700 text-lg">${item.khmer}</td>
+                    <td class="py-3 px-4 border-b border-slate-200 text-slate-600 italic">"${item.example}"</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function filterVocab() {
+            const searchTerm = document.getElementById('vocab-search').value.toLowerCase();
+            const filterType = document.getElementById('vocab-filter').value;
+            
+            const filteredData = vocabData.filter(item => {
+                const matchesSearch = item.word.toLowerCase().includes(searchTerm) || item.khmer.includes(searchTerm);
+                const matchesType = filterType === "All" || item.type.includes(filterType); // includes handles Adjective/Adverb safely if we group them
+                return matchesSearch && matchesType;
+            });
+            
+            renderVocab(filteredData);
+        }
+
+        // --- Chart Initialization ---
+        function initChart() {
+            const ctx = document.getElementById('rubricChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Content & Relevance (4 pts)', 'Grammar (3 pts)', 'Spelling & Mechanics (3 pts)'],
+                    datasets: [{ data: [40, 30, 30], backgroundColor: ['#3b82f6', '#10b981', '#a855f7'], borderWidth: 2, borderColor: '#ffffff' }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } }, cutout: '65%' }
+            });
+        }
+
+        // --- AI GENERATOR LOGIC ---
+        const apiKey = ""; 
+
+        async function fetchWithRetry(url, options, maxRetries = 5) {
+            let retries = 0;
+            const delays = [1000, 2000, 4000, 8000, 16000];
+            
+            while (retries < maxRetries) {
+                try {
+                    const response = await fetch(url, options);
+                    if (!response.ok) {
+                        if (response.status === 429 || response.status >= 500) {
+                            throw new Error(`HTTP error! status: ${response.status}`);
+                        }
+                        return response;
+                    }
+                    return response;
+                } catch (error) {
+                    if (retries === maxRetries - 1) throw error;
+                    await new Promise(resolve => setTimeout(resolve, delays[retries]));
+                    retries++;
+                }
+            }
+        }
+
+        function parseSimpleMarkdown(text) {
+            let textClean = text.replace(/\r/g, '');
+            let blocks = textClean.split(/\n\n+/);
+            
+            let htmlBlocks = blocks.map(block => {
+                block = block.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+                if (/^[-*] /m.test(block) || /^( {2,}|\t)[-*] /m.test(block)) {
+                    let listHtml = block
+                        .replace(/^(?: {2,}|\t)[-*] (.*?)$/gm, '<div class="ml-6 pl-4 border-l-2 border-indigo-300 relative before:absolute before:w-4 before:h-0.5 before:bg-indigo-300 before:left-0 before:top-4 py-2 text-slate-700 bg-white">$1</div>')
+                        .replace(/^[-*] (.*?)$/gm, '<div class="flex items-start gap-3 mt-6 mb-1 p-3 bg-indigo-50 border border-indigo-100 rounded-lg text-indigo-900 font-bold shadow-sm w-max max-w-full"><span class="text-indigo-500">📍</span><span>$1</span></div>')
+                        .replace(/\n/g, '');
+                    return `<div class="mb-6 relative w-full">${listHtml}</div>`;
+                } 
+                else if (block.trim().startsWith('### ')) {
+                    let headerText = block.replace(/^### (.*?)$/gm, '$1');
+                    return `<div class="text-center mb-10"><h3 class="inline-block px-8 py-4 bg-blue-900 text-white rounded-xl font-extrabold text-xl shadow-md border-b-4 border-blue-950">${headerText}</h3></div>`;
+                } 
+                else {
+                    return `<p class="mb-4 leading-relaxed">${block.replace(/\n/g, '<br>')}</p>`;
+                }
+            });
+            return htmlBlocks.join('');
+        }
+
+        async function triggerGeneration(type) {
+            const topicInput = document.getElementById('ai-topic').value.trim();
+            const outputDiv = document.getElementById('ai-output');
+            const loadingDiv = document.getElementById('ai-loading');
+            const badge = document.getElementById('output-badge');
+            
+            if (!topicInput) {
+                alert("Please enter a topic first.");
+                document.getElementById('ai-topic').focus();
+                return;
+            }
+
+            document.querySelectorAll('.ai-btn').forEach(btn => btn.disabled = true);
+            loadingDiv.classList.remove('hidden');
+            outputDiv.innerHTML = "";
+
+            const systemPrompt = `You are an expert English teacher preparing Cambodian Grade 12 students for their BacII national exam. You use simple, clear academic English suitable for intermediate learners. DO NOT use any personal names in the generated text. Ensure sentences are grammatically correct and use appropriate transition words.`;
+            
+            let userPrompt = "";
+            let badgeText = "";
+
+            switch (type) {
+                case 'brainstorm':
+                    userPrompt = `Create a Mind Map style brainstorm for the topic: "${topicInput}". 
+                    Format EXACTLY using this structure:
+                    
+                    ### Central Topic: ${topicInput}
+                    
+                    * Main Idea 1
+                      - Sub-idea 1
+                      - Sub-idea 2
+                    * Main Idea 2
+                      - Sub-idea 1
+                      - Sub-idea 2
+                    * Main Idea 3
+                      - Sub-idea 1
+                      - Sub-idea 2
+                    
+                    Keep explanations short, simple, and relevant to Cambodian high school students. Do not write extra introductory or concluding text.`;
+                    badgeText = "Mind Map Brainstorm";
+                    break;
+                case 'outline':
+                    userPrompt = `Create a BacII exam essay outline for the topic: "${topicInput}". Format with clear headings. Include:\n- Introduction Hook\n- A clear Thesis Statement (listing 3 points)\n- 3 Topic Sentences for Body Paragraphs (starting with First, Second, Third)\n- A Concluding Summary sentence.`;
+                    badgeText = "Essay Outline";
+                    break;
+                case 'paragraph':
+                    userPrompt = `Write a single, well-structured paragraph (about 100-150 words) on the topic: "${topicInput}". You MUST use the TSC method: start with a clear Topic sentence, provide Supporting details using transition words (like First, Second, Finally), and end with a Concluding sentence. Keep vocabulary at an intermediate high school level.`;
+                    badgeText = "Generated Paragraph";
+                    break;
+                case 'essay':
+                    userPrompt = `Write a complete 5-paragraph essay (about 150-250 words) on the topic: "${topicInput}". \nStructure required:\n- Paragraph 1: Introduction ending with a clear thesis statement.\n- Paragraph 2: Body paragraph 1 starting with a transition (e.g., First).\n- Paragraph 3: Body paragraph 2 starting with a transition (e.g., Second).\n- Paragraph 4: Body paragraph 3 starting with a transition (e.g., Third).\n- Paragraph 5: Conclusion starting with a transition (e.g., In conclusion).\n\nCRITICAL RULE: DO NOT use any personal names anywhere in the essay.`;
+                    badgeText = "Generated 5-Paragraph Essay";
+                    break;
+            }
+
+            badge.innerText = badgeText;
+
+            try {
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+                const payload = {
+                    contents: [{ parts: [{ text: userPrompt }] }],
+                    systemInstruction: { parts: [{ text: systemPrompt }] }
+                };
+
+                if(apiKey === "") console.log("No API Key found. This environment requires the key to be injected at runtime.");
+
+                const response = await fetchWithRetry(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) throw new Error("Failed to connect to the AI model. Please ensure the execution environment has provided the API key.");
+
+                const result = await response.json();
+                
+                if (result.candidates && result.candidates[0].content && result.candidates[0].content.parts[0].text) {
+                    const rawText = result.candidates[0].content.parts[0].text;
+                    outputDiv.innerHTML = parseSimpleMarkdown(rawText);
+                } else {
+                    throw new Error("Unexpected response structure from AI model.");
+                }
+
+            } catch (error) {
+                console.error(error);
+                outputDiv.innerHTML = `<div class="bg-red-50 text-red-700 p-4 border border-red-200 rounded-lg"><strong>Error:</strong> Could not generate content. ${error.message}</div>`;
+            } finally {
+                loadingDiv.classList.add('hidden');
+                document.querySelectorAll('.ai-btn').forEach(btn => btn.disabled = false);
+            }
+        }
+
+        function copyOutput() {
+            const outputText = document.getElementById('ai-output').innerText;
+            if(!outputText || outputText.includes("Enter a topic above")) return;
+            
+            navigator.clipboard.writeText(outputText).then(() => {
+                const badge = document.getElementById('output-badge');
+                const oldText = badge.innerText;
+                badge.innerText = "COPIED TO CLIPBOARD!";
+                badge.classList.add('text-green-600');
+                setTimeout(() => {
+                    badge.innerText = oldText;
+                    badge.classList.remove('text-green-600');
+                }, 2000);
+            });
+        }
+
+        // --- Init ---
+        document.addEventListener('DOMContentLoaded', () => {
+            initChart();
+            loadSample(); 
+            initScramble();
+            renderVocab(vocabData); // Initial render of vocab table
+            
+            document.getElementById('thesis-r1').addEventListener('input', updateThesis);
+            document.getElementById('thesis-r2').addEventListener('input', updateThesis);
+            document.getElementById('thesis-r3').addEventListener('input', updateThesis);
+        });
+
+    </script>
+</body>
+</html>
